@@ -10,8 +10,31 @@ import brain.stateMachine.StateMachine;
 import stateMachine.mainStateMachine.LoadingScreenState;
 
 class Main extends Mod {
+
+    // ========================================
+    // CONFIGURATION
+    // ========================================
+
+    // Item IDs
+    private static inline var HEALTH_BOMB_ID:Int = 60001;
+    private static inline var HEALTH_SHOT_ID:Int = 70016;
+    private static inline var MANA_SHOT_ID:Int = 70017;
+
+    // Gift offer IDs
+    private static inline var HEALTH_BOMB_OFFER:Int = 51301;
+    private static inline var HEALTH_SHOT_OFFER:Int = 51399;
+    private static inline var MANA_SHOT_OFFER:Int = 51398;
+
+    // Maximum inventory amount
+    private static inline var MAX_ITEM_AMOUNT:Int = 99;
+
+
+    // ========================================
+    // VARIABLES
+    // ========================================
+
     private var context:Context;
-    
+
     private var savedGiftAlertUp:Dynamic;
     private var savedGiftAlertOver:Dynamic;
     private var currentHomeState:HomeState;
@@ -24,15 +47,43 @@ class Main extends Mod {
     private var acceptHealthShot;
     private var acceptManaShot;
 
+
+    // ========================================
+    // INIT
+    // ========================================
+
     override public function init(context:Context):Void {
+
         this.context = context;
-        this.hideGiftAlert = context.settings.flag("hide_gift_alert","Hide gift alert","Hide the gift notification in town.",true);
 
-        this.acceptHealthBomb = context.settings.flag("accept_health_bomb","Accept Health Bomb","Automatically accept Health Bomb gifts.",true);
+        this.hideGiftAlert = context.settings.flag(
+            "hide_gift_alert",
+            "Hide gift alert",
+            "Hide the gift notification in town.",
+            true
+        );
 
-        this.acceptHealthShot = context.settings.flag("accept_health_shot","Accept Health Shot","Automatically accept Health Shot gifts.",true);
+        this.acceptHealthBomb = context.settings.flag(
+            "accept_health_bomb",
+            "Accept Health Bomb",
+            "Automatically accept Health Bomb gifts.",
+            true
+        );
 
-        this.acceptManaShot = context.settings.flag("accept_mana_shot","Accept Mana Shot","Automatically accept Mana Shot gifts.",true);
+        this.acceptHealthShot = context.settings.flag(
+            "accept_health_shot",
+            "Accept Health Shot",
+            "Automatically accept Health Shot gifts.",
+            true
+        );
+
+        this.acceptManaShot = context.settings.flag(
+            "accept_mana_shot",
+            "Accept Mana Shot",
+            "Automatically accept Mana Shot gifts.",
+            true
+        );
+
 
         this.hideGiftAlert.onChange(function(enabled:Bool) {
             if (this.currentHomeState != null) {
@@ -40,12 +91,15 @@ class Main extends Mod {
             }
         });
 
+
         context.core.onStateEnter(
             function(machine:StateMachine, state:State) {
 
                 if (Std.isOfType(state, LoadingScreenState)) {
 
-                    if (!this.acceptManaShot.value &&!this.acceptHealthShot.value &&!this.acceptHealthBomb.value)
+                    if (!acceptManaShot.value
+                        && !acceptHealthShot.value
+                        && !acceptHealthBomb.value)
                         return;
 
                     var loadingScreenState:LoadingScreenState = cast state;
@@ -53,10 +107,18 @@ class Main extends Mod {
                     var accountInfo:Dynamic = loadingScreenState.mDBFacade.dbAccountInfo;
 
                     if (accountInfo == null)
-                        return;
+                        return; 
 
+                    // Read local inventory
                     var items:Array<Dynamic> = processInventory(accountInfo);
 
+                    // Only query server if an enabled item has space
+                    if (areAllItemsFull(items))
+                        return;
+
+                    context.log("server request");      
+
+                    // Fetch updated gifts
                     accountInfo.getGiftData(function() {
 
                         var gifts:Array<GiftInfo> = getAllGifts(accountInfo);
@@ -65,21 +127,28 @@ class Main extends Mod {
                     });
                 }
 
+
                 if (Std.isOfType(state, HomeState)) {
-                    context.log("test");
 
                     this.currentHomeState = cast state;
                     updateGiftAlert();
                 }
             }
-        );  
+        );
+
+
         context.core.onStateExit(function(machine:StateMachine, state:State) {
+
             if (Std.isOfType(state, HomeState)) {
                 this.currentHomeState = null;
             }
         });
     }
 
+
+    // ========================================
+    // GIFT ALERT
+    // ========================================
 
     private function updateGiftAlert():Void {
 
@@ -106,6 +175,7 @@ class Main extends Mod {
         } else {
 
             if (savedGiftAlertUp != null && savedGiftAlertUpParent != null) {
+
                 if (savedGiftAlertUp.parent == null)
                     savedGiftAlertUpParent.addChild(savedGiftAlertUp);
 
@@ -114,6 +184,7 @@ class Main extends Mod {
             }
 
             if (savedGiftAlertOver != null && savedGiftAlertOverParent != null) {
+
                 if (savedGiftAlertOver.parent == null)
                     savedGiftAlertOverParent.addChild(savedGiftAlertOver);
 
@@ -128,7 +199,11 @@ class Main extends Mod {
     // ACCEPT RELEVANT GIFTS
     // ========================================
 
-    private function acceptRelevantGifts(accountInfo:Dynamic, items:Array<Dynamic>, gifts:Array<GiftInfo>):Void {
+    private function acceptRelevantGifts(
+        accountInfo:Dynamic,
+        items:Array<Dynamic>,
+        gifts:Array<GiftInfo>
+    ):Void {
 
         var itemCounts:Map<Int, Int> = new Map();
 
@@ -140,16 +215,18 @@ class Main extends Mod {
             itemCounts.set(itemId, count);
         }
 
+
         var offers:Map<Int, Int> = new Map();
 
-        if (this.acceptHealthBomb.value)
-            offers.set(51301, 60001);
+        if (acceptHealthBomb.value)
+            offers.set(HEALTH_BOMB_OFFER, HEALTH_BOMB_ID);
 
-        if (this.acceptHealthShot.value)
-            offers.set(51399, 70016);
+        if (acceptHealthShot.value)
+            offers.set(HEALTH_SHOT_OFFER, HEALTH_SHOT_ID);
 
-        if (this.acceptManaShot.value)
-            offers.set(51398, 70017);
+        if (acceptManaShot.value)
+            offers.set(MANA_SHOT_OFFER, MANA_SHOT_ID);
+
 
         var acceptNext:Int->Void;
 
@@ -173,7 +250,7 @@ class Main extends Mod {
                 ? itemCounts.get(itemId)
                 : 0;
 
-            if (count >= 99) {
+            if (count >= MAX_ITEM_AMOUNT) {
                 acceptNext(index + 1);
                 return;
             }
@@ -184,6 +261,8 @@ class Main extends Mod {
                 function() {
 
                     itemCounts.set(itemId, count + 1);
+
+                    context.log("Gift accepted: " + gift.requestId);
 
                     acceptNext(index + 1);
                 }
@@ -238,7 +317,9 @@ class Main extends Mod {
 
         for (key in keys) {
 
-            if (key != 60001 && key != 70016 && key != 70017)
+            if (key != HEALTH_BOMB_ID
+                && key != HEALTH_SHOT_ID
+                && key != MANA_SHOT_ID)
                 continue;
 
             var item:Dynamic = Reflect.callMethod(
@@ -305,5 +386,52 @@ class Main extends Mod {
         }
 
         return result;
+    }
+
+
+    // ========================================
+    // CHECK INVENTORY
+    // ========================================
+
+    private function areAllItemsFull(items:Array<Dynamic>):Bool {
+
+        var itemCounts:Map<Int, Int> = new Map();
+
+        for (item in items) {
+
+            var itemId:Int = Reflect.field(item, "mGMId");
+            var count:Int = Reflect.field(item, "mCount");
+
+            itemCounts.set(itemId, count);
+        }
+
+        if (acceptHealthBomb.value) {
+
+            var count = itemCounts.exists(HEALTH_BOMB_ID)
+                ? itemCounts.get(HEALTH_BOMB_ID) : 0;
+
+            if (count < MAX_ITEM_AMOUNT)
+                return false;
+        }
+
+        if (acceptHealthShot.value) {
+
+            var count = itemCounts.exists(HEALTH_SHOT_ID)
+                ? itemCounts.get(HEALTH_SHOT_ID) : 0;
+
+            if (count < MAX_ITEM_AMOUNT)
+                return false;
+        }
+
+        if (acceptManaShot.value) {
+
+            var count = itemCounts.exists(MANA_SHOT_ID)
+                ? itemCounts.get(MANA_SHOT_ID) : 0;
+
+            if (count < MAX_ITEM_AMOUNT)
+                return false;
+        }
+
+        return true;
     }
 }
