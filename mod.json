@@ -1,8 +1,8 @@
 {
   "id": "gift_collector",
-  "name": "Gift Collector",
-  "description": "Automatically accepts selected gifts when inventory space is available and removes their town notification.",
-  "version": "0.1.4",
+  "name": "Gift Manager",
+  "description": "Automatically accepts selected gifts when space is available and sends gifts to friends.",
+  "version": "0.1.5",
   "author": "XξИӦĜεй三尺Šĭ乌",
   "api": "1.5",
   "entry": "Main",

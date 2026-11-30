@@ -8,7 +8,6 @@ import town.HomeState;
 import brain.stateMachine.State;
 import brain.stateMachine.StateMachine;
 import stateMachine.mainStateMachine.LoadingScreenState;
-
 class Main extends Mod {
 
     // ========================================
@@ -27,6 +26,9 @@ class Main extends Mod {
 
     // Maximum inventory amount
     private static inline var MAX_ITEM_AMOUNT:Int = 99;
+
+    private var dailyTimer:haxe.Timer;
+
 
 
     // ========================================
@@ -84,6 +86,13 @@ class Main extends Mod {
             true
         );
 
+        var giftMode = context.settings.choice("gift_mode","GIFT MODE","",
+    [
+        {value: Std.string(HEALTH_BOMB_OFFER), label: "Health Bomb"},
+        {value: Std.string(HEALTH_SHOT_OFFER), label: "Health Shot"},
+        {value: Std.string(MANA_SHOT_OFFER), label: "Mana Shot"}
+    ],"Std.string(HEALTH_BOMB_OFFER)");
+
 
         this.hideGiftAlert.onChange(function(enabled:Bool) {
             if (this.currentHomeState != null) {
@@ -124,6 +133,7 @@ class Main extends Mod {
                         var gifts:Array<GiftInfo> = getAllGifts(accountInfo);
 
                         acceptRelevantGifts(accountInfo, items, gifts);
+                        sendGiftsToUnsentFriends();
                     });
                 }
 
@@ -140,10 +150,19 @@ class Main extends Mod {
         context.core.onStateExit(function(machine:StateMachine, state:State) {
 
             if (Std.isOfType(state, HomeState)) {
+                sendGiftsToUnsentFriends();
                 this.currentHomeState = null;
             }
         });
+
     }
+    override public function ready(context:Context):Void { 
+        this.context = context;
+    }    
+
+    override public function dispose():Void {
+        sendGiftsToUnsentFriends();
+    }    
 
 
     // ========================================
@@ -433,5 +452,117 @@ class Main extends Mod {
         }
 
         return true;
+    }
+
+    // ========================================
+    // Gifting
+    // ========================================
+
+    private function sendGiftsToUnsentFriends():Void {
+        var offerId:UInt = Std.parseInt(giftMode.value); 
+
+        var facade:Dynamic = Reflect.getProperty(context.core, "facade");
+
+        if (facade == null) {
+            context.log("ERROR: facade is null!");
+            return;
+        }
+
+        var accountInfo:Dynamic = Reflect.getProperty(facade, "dbAccountInfo");
+
+        if (accountInfo == null) {
+            context.log("ERROR: dbAccountInfo is null!");
+            return;
+        }
+
+        var giftExcludeIds:Array<Dynamic> = cast Reflect.getProperty(accountInfo, "giftExcludeIds");
+
+        if (giftExcludeIds != null) {
+            giftExcludeIds.sort(function(a, b) {
+                return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
+            });
+        }
+
+        var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
+        var localFriendInfo:Dynamic = Reflect.getProperty(accountInfo, "mLocalFriendInfo");
+        var localAccountId = Reflect.getProperty(localFriendInfo, "id");
+
+        var friendIds:Array<Dynamic> = [];
+        var keys:Array<Dynamic> = mFriendsInfo.keysToArray();
+
+        for (key in keys) {
+            var friend:Dynamic = mFriendsInfo.itemFor(key);
+
+            if (friend == null)
+                continue;
+
+            var friendId = Reflect.getProperty(friend, "id");
+
+            if (friendId == localAccountId)
+                continue;
+
+            friendIds.push(friendId);
+        }
+
+        friendIds.sort(function(a, b) {
+            return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
+        });
+
+        var unsentFriendIds:Array<Dynamic> = [];
+
+        var friendIndex = 0;
+        var giftIndex = 0;
+
+        while (friendIndex < friendIds.length) {
+            var friendId = Std.parseInt(Std.string(friendIds[friendIndex]));
+
+            if (giftExcludeIds == null || giftIndex >= giftExcludeIds.length) {
+                unsentFriendIds.push(friendIds[friendIndex]);
+                friendIndex++;
+                continue;
+            }
+
+            var giftId = Std.parseInt(Std.string(giftExcludeIds[giftIndex]));
+
+            if (friendId == giftId) {
+                friendIndex++;
+                giftIndex++;
+            }
+            else if (friendId < giftId) {
+                unsentFriendIds.push(friendIds[friendIndex]);
+                friendIndex++;
+            }
+            else {
+                giftIndex++;
+            }
+        }
+
+        if (unsentFriendIds.length == 0) {
+            context.log("No unsent friends found.");
+            return;
+        }
+
+        var requestIds:Array<ASAny> = [];
+        var toIds:Array<ASAny> = [];
+
+        var timestamp = Std.string(Date.now().getTime());
+
+        for (friendId in unsentFriendIds) {
+            var id = Std.string(friendId);
+            var requestId = "0_" + timestamp + "_" + id;
+
+            requestIds.push(requestId);
+            toIds.push(id);
+        }
+
+        // Freunde lokal als beschenkt markieren
+        accountInfo.giftExcludeIds = giftExcludeIds == null
+            ? toIds.copy()
+            : giftExcludeIds.concat(toIds);
+
+        context.log("Sending gifts to " + toIds.length + " friends.");
+        context.log("Request IDs: " + Std.string(requestIds));
+
+        accountInfo.sendGiftData(offerId, requestIds, toIds);
     }
 }
