@@ -475,6 +475,9 @@ class Main extends Mod {
     // ========================================
 
     private function sendGiftsToUnsentFriends():Void {
+        if (this.giftMode.value == "none")
+            return;
+
         var offerId:UInt = Std.parseInt(this.giftMode.value); 
 
         var facade:Dynamic = Reflect.getProperty(context.core, "facade");
