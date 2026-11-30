@@ -8,6 +8,7 @@ import town.HomeState;
 import brain.stateMachine.State;
 import brain.stateMachine.StateMachine;
 import stateMachine.mainStateMachine.LoadingScreenState;
+
 class Main extends Mod {
 
     // ========================================
@@ -26,8 +27,6 @@ class Main extends Mod {
 
     // Maximum inventory amount
     private static inline var MAX_ITEM_AMOUNT:Int = 99;
-
-    private var dailyTimer:haxe.Timer;
 
 
 
@@ -48,6 +47,7 @@ class Main extends Mod {
     private var acceptHealthBomb;
     private var acceptHealthShot;
     private var acceptManaShot;
+    private var giftMode;
 
 
     // ========================================
@@ -86,12 +86,12 @@ class Main extends Mod {
             true
         );
 
-        var giftMode = context.settings.choice("gift_mode","GIFT MODE","",
+        this.giftMode = context.settings.choice("gift_mode","GIFT MODE","",
     [
         {value: Std.string(HEALTH_BOMB_OFFER), label: "Health Bomb"},
         {value: Std.string(HEALTH_SHOT_OFFER), label: "Health Shot"},
         {value: Std.string(MANA_SHOT_OFFER), label: "Mana Shot"}
-    ],"Std.string(HEALTH_BOMB_OFFER)");
+    ],Std.string(HEALTH_BOMB_OFFER));
 
 
         this.hideGiftAlert.onChange(function(enabled:Bool) {
@@ -459,7 +459,7 @@ class Main extends Mod {
     // ========================================
 
     private function sendGiftsToUnsentFriends():Void {
-        var offerId:UInt = Std.parseInt(giftMode.value); 
+        var offerId:UInt = Std.parseInt(this.giftMode.value); 
 
         var facade:Dynamic = Reflect.getProperty(context.core, "facade");
 
