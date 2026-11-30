@@ -6,6 +6,8 @@ A mod for [Dungeon Rampage Haxe](https://github.com/Tutez64/Dungeon-Rampage-Haxe
 
 **Gift Collector** automatically collects and accepts selected gifts when you enter the town, provided there is enough inventory space.
 
+The mod checks for new available gifts whenever updated gift data is received from the server. Newly available gifts are automatically processed without requiring you to re-enter the town.
+
 The mod checks your inventory and only accepts gifts for items that are not already at their inventory limit. This helps prevent unnecessary gifts from being accepted when your inventory is full.
 
 It also removes the gift notification from the town screen, keeping the interface clean.
@@ -14,8 +16,8 @@ It also removes the gift notification from the town screen, keeping the interfac
 
 ## Features
 
-- Automatically detects available gifts.
-- Automatically accepts selected gifts during the loading screen when sufficient inventory space is available.
+- Automatically detects newly available gifts whenever updated gift data is received from the server.
+- Automatically accepts selected gifts when sufficient inventory space is available.
 - Checks inventory limits before accepting gifts.
 - Optionally hides the gift notification from the town screen.
 - Avoids accepting gifts when the corresponding inventory is full.
@@ -28,10 +30,9 @@ It also removes the gift notification from the town screen, keeping the interfac
 2. Start the game.
 3. Enter the town.
 4. The mod automatically checks your inventory and available gifts.
-5. Eligible gifts are accepted automatically.
+5. Newly available eligible gifts are processed and accepted automatically.
 
 No additional configuration or manual interaction is required.
-
 
 ## Installation
 
