@@ -16,7 +16,7 @@ It also removes the gift notification from the town screen, keeping the interfac
 
 ## Features
 
-- Automatically detects newly available gifts whenever updated gift data is received from the server.
+- Automatically sends gifts of the selected type to eligible friends whenever updated gift data is received from the server.
 - Automatically accepts selected gifts when sufficient inventory space is available.
 - Checks inventory limits before accepting gifts.
 - Optionally hides the gift notification from the town screen.
