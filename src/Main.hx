@@ -154,7 +154,6 @@ class Main extends Mod {
             if (Std.isOfType(state, HomeState)) {
                 sendGiftsToUnsentFriends();
                 this.currentHomeState = null;
-                context.log("test");
             }
         });
 
