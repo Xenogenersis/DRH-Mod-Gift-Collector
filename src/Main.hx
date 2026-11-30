@@ -86,12 +86,14 @@ class Main extends Mod {
             true
         );
 
-        this.giftMode = context.settings.choice("gift_mode","GIFT MODE","",
-    [
-        {value: Std.string(HEALTH_BOMB_OFFER), label: "Health Bomb"},
-        {value: Std.string(HEALTH_SHOT_OFFER), label: "Health Shot"},
-        {value: Std.string(MANA_SHOT_OFFER), label: "Mana Shot"}
-    ],Std.string(HEALTH_BOMB_OFFER));
+        this.giftMode = context.settings.choice("gift_mode", "AUTO SEND GIFTS",
+        "Choose which gifts to send when in loading screen or leaving town.",
+        [
+            {value: "none", label: "Don't send"},
+            {value: Std.string(HEALTH_BOMB_OFFER), label: "Health Bomb"},
+            {value: Std.string(HEALTH_SHOT_OFFER), label: "Health Shot"},
+            {value: Std.string(MANA_SHOT_OFFER), label: "Mana Shot"}
+        ], "none");
 
 
         this.hideGiftAlert.onChange(function(enabled:Bool) {
@@ -152,17 +154,31 @@ class Main extends Mod {
             if (Std.isOfType(state, HomeState)) {
                 sendGiftsToUnsentFriends();
                 this.currentHomeState = null;
+                context.log("test");
             }
         });
 
     }
     override public function ready(context:Context):Void { 
         this.context = context;
-    }    
+        var facade:Dynamic = Reflect.getProperty(context.core, "facade");
 
-    override public function dispose():Void {
-        sendGiftsToUnsentFriends();
-    }    
+        if (facade == null) {
+            context.log("ERROR: facade is null!");
+            return;
+        }
+
+        var eventManager:Dynamic = Reflect.getProperty(facade, "eventManager");
+
+        if (eventManager == null) {
+            context.log("ERROR: eventManager is null!");
+            return;
+        }
+
+        eventManager.addEventListener("REFRESH_FRIENDS_EVENT", function(_) {
+            sendGiftsToUnsentFriends();
+        });
+    }      
 
 
     // ========================================
@@ -545,7 +561,7 @@ class Main extends Mod {
         var requestIds:Array<ASAny> = [];
         var toIds:Array<ASAny> = [];
 
-        var timestamp = Std.string(Date.now().getTime());
+        var timestamp = Std.string(Math.ffloor(Date.now().getTime()));
 
         for (friendId in unsentFriendIds) {
             var id = Std.string(friendId);

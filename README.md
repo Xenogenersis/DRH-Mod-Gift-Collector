@@ -16,8 +16,8 @@ It also removes the gift notification from the town screen, keeping the interfac
 
 ## Features
 
-- Automatically sends gifts of the selected type to eligible friends whenever updated gift data is received from the server.
-- Automatically accepts selected gifts when sufficient inventory space is available.
+- Automatically sends gifts of the selected type to eligible friends when leaving the loading screen or town screen, if enabled in the settings (disabled by default).
+- Automatically accepts selected gifts when sufficient inventory space is available, without sending a gift back to the sender as the game normally does when accepting gifts manually.
 - Checks inventory limits before accepting gifts.
 - Optionally hides the gift notification from the town screen.
 - Avoids accepting gifts when the corresponding inventory is full.
