@@ -127,9 +127,7 @@ class Main extends Mod {
 
                     // Only query server if an enabled item has space
                     if (areAllItemsFull(items))
-                        return;
-
-                    context.log("server request");      
+                        return;     
 
                     // Fetch updated gifts
                     accountInfo.getGiftData(function() {
@@ -536,8 +534,6 @@ class Main extends Mod {
         // Friends who are eligible to receive a gift according to the lokal
         var giftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,getPendingGiftIds());
 
-        context.log("Pending Gift IDs: " + getPendingGiftIds().join(", "));
-
         if (giftEligibleIds.length == 0) {
             return;
         }
@@ -560,7 +556,7 @@ class Main extends Mod {
             ? toIds.copy()
             : giftExcludeIds.concat(toIds);
 
-        addPendingGiftIds(toIds);    
+        addPendingGiftIds(toIds);   
 
         context.log("Sending gifts to " + toIds.length + " friends.");
         context.log("Request IDs: " + Std.string(requestIds));
