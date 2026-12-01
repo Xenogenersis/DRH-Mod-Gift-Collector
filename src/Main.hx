@@ -29,8 +29,6 @@ class Main extends Mod {
     // Maximum inventory amount
     private static inline var MAX_ITEM_AMOUNT:Int = 99;
 
-    private var sendingGifts:Bool = false;
-
 
 
     // ========================================
@@ -53,6 +51,7 @@ class Main extends Mod {
     private var giftMode;
 
     private var refreshFriendsListener:Dynamic;
+    private var sendingGifts:Bool = false;
 
 
     // ========================================
