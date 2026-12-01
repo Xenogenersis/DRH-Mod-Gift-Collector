@@ -49,7 +49,7 @@ class Main extends Mod {
     private var acceptManaShot;
     private var giftMode;
 
-    private var pendingGiftIds:Array<String> = [];
+    private var pendingGiftIds:Array<{id:String, timestamp:Float}> = [];
 
 
     // ========================================
@@ -479,7 +479,9 @@ class Main extends Mod {
         if (this.giftMode.value == "none")
             return;
 
-        var offerId:UInt = Std.parseInt(this.giftMode.value);
+        cleanPendingGiftIds();    
+
+        var offerId:UInt = Std.parseInt(this.giftMode.value); 
 
         var facade:Dynamic = Reflect.getProperty(context.core, "facade");
 
@@ -495,7 +497,6 @@ class Main extends Mod {
             return;
         }
 
-        // No gifts can be sent
         var giftExcludeIds:Array<Dynamic> = cast Reflect.getProperty(accountInfo, "giftExcludeIds");
 
         if (giftExcludeIds != null) {
@@ -503,14 +504,11 @@ class Main extends Mod {
                 return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
             });
         }
-        // Remove friends already listed as gifted by the server
-        pendingGiftIds = getIdsMissingFromSecondList(pendingGiftIds,giftExcludeIds);
 
         var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
         var localFriendInfo:Dynamic = Reflect.getProperty(accountInfo, "mLocalFriendInfo");
         var localAccountId = Reflect.getProperty(localFriendInfo, "id");
 
-        // All friends
         var friendIds:Array<Dynamic> = [];
         var keys:Array<Dynamic> = mFriendsInfo.keysToArray();
 
@@ -536,17 +534,20 @@ class Main extends Mod {
         var serverGiftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
 
         // Friends who are eligible to receive a gift according to the lokal
-        var GiftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,pendingGiftIds)
+        var giftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,getPendingGiftIds());
 
-        if (GiftEligibleIds.length == 0)
+        context.log("Pending Gift IDs: " + getPendingGiftIds().join(", "));
+
+        if (giftEligibleIds.length == 0) {
             return;
+        }
 
         var requestIds:Array<ASAny> = [];
         var toIds:Array<ASAny> = [];
 
         var timestamp = Std.string(Math.ffloor(Date.now().getTime()));
 
-        for (friendId in GiftEligibleIds) {
+        for (friendId in giftEligibleIds) {
             var id = Std.string(friendId);
             var requestId = "0_" + timestamp + "_" + id;
 
@@ -554,13 +555,65 @@ class Main extends Mod {
             toIds.push(id);
         }
 
-        // Mark friends as pending gift recipients locally
-        pendingGiftIds = mergeSortedIds(pendingGiftIds, GiftEligibleIds);
+        // Freunde lokal als beschenkt markieren
+        accountInfo.giftExcludeIds = giftExcludeIds == null
+            ? toIds.copy()
+            : giftExcludeIds.concat(toIds);
+
+        addPendingGiftIds(toIds);    
 
         context.log("Sending gifts to " + toIds.length + " friends.");
         context.log("Request IDs: " + Std.string(requestIds));
 
         accountInfo.sendGiftData(offerId, requestIds, toIds);
+    }
+
+    private function cleanPendingGiftIds():Void {
+        var now = Date.now().getTime();
+        var oneDay:Float = 24 * 60 * 60 * 1000;
+
+        pendingGiftIds = pendingGiftIds.filter(function(entry) {
+            return now - entry.timestamp < oneDay;
+        });
+    }
+
+    private function addPendingGiftIds(ids:Array<Dynamic>):Void {
+        cleanPendingGiftIds();
+
+        var timestamp = Date.now().getTime();
+        var pendingIndex = 0;
+
+        for (id in ids) {
+            var idString = Std.string(id);
+            var idValue = Std.parseInt(idString);
+
+            while (pendingIndex < pendingGiftIds.length &&
+                Std.parseInt(pendingGiftIds[pendingIndex].id) < idValue) {
+                pendingIndex++;
+            }
+
+            if (pendingIndex < pendingGiftIds.length &&
+                pendingGiftIds[pendingIndex].id == idString) {
+                continue;
+            }
+
+            pendingGiftIds.insert(pendingIndex, {
+                id: idString,
+                timestamp: timestamp
+            });
+
+            pendingIndex++;
+        }
+    }
+
+    private function getPendingGiftIds():Array<String> {
+        var ids:Array<String> = [];
+
+        for (entry in pendingGiftIds) {
+            ids.push(entry.id);
+        }
+
+        return ids;
     }
 
     public static function getIdsMissingFromSecondList(firstList:Array<Dynamic>, secondList:Array<Dynamic>):Array<Dynamic> {

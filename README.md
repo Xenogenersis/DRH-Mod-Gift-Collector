@@ -16,7 +16,7 @@ It also removes the gift notification from the town screen, keeping the interfac
 
 ## Features
 
-- Automatically sends gifts of the selected type to eligible friends whenever the friends list is refreshed (disabled by default).
+- Automatically sends gifts of the selected type to eligible friends in the loading screen ore w is refreshed (disabled by default).
 - Automatically accepts selected gifts on the loading screen when sufficient inventory space is available, without sending a gift back to the sender as the game normally does when accepting gifts manually.
 - Checks inventory limits before accepting gifts and avoids accepting gifts when the corresponding inventory is full.
 - Optionally hides the gift notification from the town screen.
