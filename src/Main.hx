@@ -496,6 +496,11 @@ class Main extends Mod {
 
         var giftExcludeIds:Array<Dynamic> = cast Reflect.getProperty(accountInfo, "giftExcludeIds");
 
+        if (giftExcludeIds == null){
+            context.log("ERROR: giftExcludeIds is null!");
+            return;
+        }
+
         if (giftExcludeIds != null) {
             giftExcludeIds.sort(function(a, b) {
                 return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
