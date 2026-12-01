@@ -501,15 +501,12 @@ class Main extends Mod {
                 return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
             });
         }
-
-        context.log("giftExcludeIds: " + Std.string(giftExcludeIds));
         
         
         var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
         var localFriendInfo:Dynamic = Reflect.getProperty(accountInfo, "mLocalFriendInfo");
 
         if (mFriendsInfo == null || localFriendInfo == null) {
-            context.log("ERROR: Friend information is null!");
             return;
         }
 
