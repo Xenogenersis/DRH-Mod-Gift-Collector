@@ -8,6 +8,7 @@ import town.HomeState;
 import brain.stateMachine.State;
 import brain.stateMachine.StateMachine;
 import stateMachine.mainStateMachine.LoadingScreenState;
+import brain.jsonRPC.JSONRPCService;
 
 class Main extends Mod {
 
@@ -49,7 +50,7 @@ class Main extends Mod {
     private var acceptManaShot;
     private var giftMode;
 
-    private var pendingGiftIds:Array<{id:String, timestamp:Float}> = [];
+    private var refreshFriendsListener:Dynamic;
 
 
     // ========================================
@@ -135,7 +136,6 @@ class Main extends Mod {
                         var gifts:Array<GiftInfo> = getAllGifts(accountInfo);
 
                         acceptRelevantGifts(accountInfo, items, gifts);
-                        sendGiftsToUnsentFriends();
                     });
                 }
 
@@ -147,37 +147,38 @@ class Main extends Mod {
                 }
             }
         );
-
-
-        context.core.onStateExit(function(machine:StateMachine, state:State) {
-
-            if (Std.isOfType(state, HomeState)) {
-                sendGiftsToUnsentFriends();
-                this.currentHomeState = null;
-            }
-        });
-
     }
     override public function ready(context:Context):Void { 
-        this.context = context;
-        var facade:Dynamic = Reflect.getProperty(context.core, "facade");
+        setRefreshFriendsListener(true);
+    }      
 
-        if (facade == null) {
-            context.log("ERROR: facade is null!");
-            return;
-        }
+    
+    // ========================================
+    // set Refresh Friends Listener
+    // ========================================
+
+    private function setRefreshFriendsListener(enabled:Bool):Void {
+        var facade:Dynamic = Reflect.getProperty(context.core, "facade");
+        if (facade == null) return;
 
         var eventManager:Dynamic = Reflect.getProperty(facade, "eventManager");
+        if (eventManager == null) return;
 
-        if (eventManager == null) {
-            context.log("ERROR: eventManager is null!");
-            return;
+        if (enabled) {
+            if (refreshFriendsListener != null) return;
+
+            refreshFriendsListener = function(_) {
+                sendGiftsToUnsentFriends();
+            };
+
+            eventManager.addEventListener("REFRESH_FRIENDS_EVENT", refreshFriendsListener);
+        } else {
+            if (refreshFriendsListener == null) return;
+
+            eventManager.removeEventListener("REFRESH_FRIENDS_EVENT", refreshFriendsListener);
+            refreshFriendsListener = null;
         }
-
-        eventManager.addEventListener("REFRESH_FRIENDS_EVENT", function(_) {
-            sendGiftsToUnsentFriends();
-        });
-    }      
+    }
 
 
     // ========================================
@@ -475,9 +476,7 @@ class Main extends Mod {
 
     private function sendGiftsToUnsentFriends():Void {
         if (this.giftMode.value == "none")
-            return;
-
-        cleanPendingGiftIds();    
+            return;   
 
         var offerId:UInt = Std.parseInt(this.giftMode.value); 
 
@@ -503,8 +502,17 @@ class Main extends Mod {
             });
         }
 
+        context.log("giftExcludeIds: " + Std.string(giftExcludeIds));
+        
+        
         var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
         var localFriendInfo:Dynamic = Reflect.getProperty(accountInfo, "mLocalFriendInfo");
+
+        if (mFriendsInfo == null || localFriendInfo == null) {
+            context.log("ERROR: Friend information is null!");
+            return;
+        }
+
         var localAccountId = Reflect.getProperty(localFriendInfo, "id");
 
         var friendIds:Array<Dynamic> = [];
@@ -527,12 +535,11 @@ class Main extends Mod {
         friendIds.sort(function(a, b) {
             return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
         });
+    
 
         // Friends who are eligible to receive a gift according to the server
-        var serverGiftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
+        var giftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
 
-        // Friends who are eligible to receive a gift according to the lokal
-        var giftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,getPendingGiftIds());
 
         if (giftEligibleIds.length == 0) {
             return;
@@ -551,66 +558,64 @@ class Main extends Mod {
             toIds.push(id);
         }
 
-        // Freunde lokal als beschenkt markieren
-        accountInfo.giftExcludeIds = giftExcludeIds == null
-            ? toIds.copy()
-            : giftExcludeIds.concat(toIds);
+        var rpcFunc = JSONRPCService.getFunction("GiftOffer",facade.rpcRoot + "store");
 
-        addPendingGiftIds(toIds);   
+        if (rpcFunc == null) {
+            context.log("ERROR: GiftOffer function is null!");
+            return;
+        }
+
+        var rpcSuccessCallback:ASFunction = function(response:ASAny) {
+            context.log("GiftOffer response: " + Std.string(response));
+
+            // Das zurückgegebene Array enthält die aktualisierten giftExcludeIds.
+            var updatedGiftExcludeIds:Array<Dynamic> = cast response;
+
+            if (updatedGiftExcludeIds != null) {
+                updatedGiftExcludeIds.sort(function(a, b) {
+                    return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
+                });
+
+                Reflect.setProperty(accountInfo, "giftExcludeIds", updatedGiftExcludeIds);
+            } else {
+                context.log("ERROR: GiftOffer returned null!");
+            }
+
+            var steamAchievementsHelper:Dynamic = Reflect.getProperty(facade, "steamAchievementsHelper");
+
+            if (steamAchievementsHelper != null) {
+                steamAchievementsHelper.unlockAchievement("SEND_A_GIFT");
+            }
+            setRefreshFriendsListener(true);
+        };
+        
+        var rpcErrorCallback:ASFunction = function(error:ASAny) {
+                context.log("GiftOffer error: " + Std.string(error));
+                setRefreshFriendsListener(true);
+            };
 
         context.log("Sending gifts to " + toIds.length + " friends.");
         context.log("Request IDs: " + Std.string(requestIds));
 
-        accountInfo.sendGiftData(offerId, requestIds, toIds);
+        var dbConfigManager:Dynamic = Reflect.getProperty(facade, "dbConfigManager");
+
+        if (dbConfigManager == null)
+            return;
+
+        var networkId:Dynamic = Reflect.getProperty(dbConfigManager, "networkId");
+
+        if (networkId == null)
+            return;
+
+        var validationToken:Dynamic = Reflect.getProperty(facade, "validationToken");
+
+        if (validationToken == null)
+            return;
+
+        setRefreshFriendsListener(false);
+        rpcFunc(accountInfo.id,offerId,networkId,requestIds,toIds,validationToken,rpcSuccessCallback,rpcErrorCallback);
     }
 
-    private function cleanPendingGiftIds():Void {
-        var now = Date.now().getTime();
-        var oneDay:Float = 24 * 60 * 60 * 1000;
-
-        pendingGiftIds = pendingGiftIds.filter(function(entry) {
-            return now - entry.timestamp < oneDay;
-        });
-    }
-
-    private function addPendingGiftIds(ids:Array<Dynamic>):Void {
-        cleanPendingGiftIds();
-
-        var timestamp = Date.now().getTime();
-        var pendingIndex = 0;
-
-        for (id in ids) {
-            var idString = Std.string(id);
-            var idValue = Std.parseInt(idString);
-
-            while (pendingIndex < pendingGiftIds.length &&
-                Std.parseInt(pendingGiftIds[pendingIndex].id) < idValue) {
-                pendingIndex++;
-            }
-
-            if (pendingIndex < pendingGiftIds.length &&
-                pendingGiftIds[pendingIndex].id == idString) {
-                continue;
-            }
-
-            pendingGiftIds.insert(pendingIndex, {
-                id: idString,
-                timestamp: timestamp
-            });
-
-            pendingIndex++;
-        }
-    }
-
-    private function getPendingGiftIds():Array<String> {
-        var ids:Array<String> = [];
-
-        for (entry in pendingGiftIds) {
-            ids.push(entry.id);
-        }
-
-        return ids;
-    }
 
     public static function getIdsMissingFromSecondList(firstList:Array<Dynamic>, secondList:Array<Dynamic>):Array<Dynamic> {
         var result:Array<Dynamic> = [];
