@@ -49,6 +49,8 @@ class Main extends Mod {
     private var acceptManaShot;
     private var giftMode;
 
+    private var pendingGiftIds:Array<String> = [];
+
 
     // ========================================
     // INIT
@@ -477,7 +479,7 @@ class Main extends Mod {
         if (this.giftMode.value == "none")
             return;
 
-        var offerId:UInt = Std.parseInt(this.giftMode.value); 
+        var offerId:UInt = Std.parseInt(this.giftMode.value);
 
         var facade:Dynamic = Reflect.getProperty(context.core, "facade");
 
@@ -493,6 +495,7 @@ class Main extends Mod {
             return;
         }
 
+        // No gifts can be sent
         var giftExcludeIds:Array<Dynamic> = cast Reflect.getProperty(accountInfo, "giftExcludeIds");
 
         if (giftExcludeIds != null) {
@@ -500,11 +503,14 @@ class Main extends Mod {
                 return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
             });
         }
+        // Remove friends already listed as gifted by the server
+        pendingGiftIds = getIdsMissingFromSecondList(pendingGiftIds,giftExcludeIds);
 
         var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
         var localFriendInfo:Dynamic = Reflect.getProperty(accountInfo, "mLocalFriendInfo");
         var localAccountId = Reflect.getProperty(localFriendInfo, "id");
 
+        // All friends
         var friendIds:Array<Dynamic> = [];
         var keys:Array<Dynamic> = mFriendsInfo.keysToArray();
 
@@ -526,46 +532,21 @@ class Main extends Mod {
             return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
         });
 
-        var unsentFriendIds:Array<Dynamic> = [];
+        // Friends who are eligible to receive a gift according to the server
+        var serverGiftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
 
-        var friendIndex = 0;
-        var giftIndex = 0;
+        // Friends who are eligible to receive a gift according to the lokal
+        var GiftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,pendingGiftIds)
 
-        while (friendIndex < friendIds.length) {
-            var friendId = Std.parseInt(Std.string(friendIds[friendIndex]));
-
-            if (giftExcludeIds == null || giftIndex >= giftExcludeIds.length) {
-                unsentFriendIds.push(friendIds[friendIndex]);
-                friendIndex++;
-                continue;
-            }
-
-            var giftId = Std.parseInt(Std.string(giftExcludeIds[giftIndex]));
-
-            if (friendId == giftId) {
-                friendIndex++;
-                giftIndex++;
-            }
-            else if (friendId < giftId) {
-                unsentFriendIds.push(friendIds[friendIndex]);
-                friendIndex++;
-            }
-            else {
-                giftIndex++;
-            }
-        }
-
-        if (unsentFriendIds.length == 0) {
-            context.log("No unsent friends found.");
+        if (GiftEligibleIds.length == 0)
             return;
-        }
 
         var requestIds:Array<ASAny> = [];
         var toIds:Array<ASAny> = [];
 
         var timestamp = Std.string(Math.ffloor(Date.now().getTime()));
 
-        for (friendId in unsentFriendIds) {
+        for (friendId in GiftEligibleIds) {
             var id = Std.string(friendId);
             var requestId = "0_" + timestamp + "_" + id;
 
@@ -573,14 +554,45 @@ class Main extends Mod {
             toIds.push(id);
         }
 
-        // Freunde lokal als beschenkt markieren
-        accountInfo.giftExcludeIds = giftExcludeIds == null
-            ? toIds.copy()
-            : giftExcludeIds.concat(toIds);
+        // Mark friends as pending gift recipients locally
+        pendingGiftIds = mergeSortedIds(pendingGiftIds, GiftEligibleIds);
 
         context.log("Sending gifts to " + toIds.length + " friends.");
         context.log("Request IDs: " + Std.string(requestIds));
 
         accountInfo.sendGiftData(offerId, requestIds, toIds);
+    }
+
+    public static function getIdsMissingFromSecondList(firstList:Array<Dynamic>, secondList:Array<Dynamic>):Array<Dynamic> {
+        var result:Array<Dynamic> = [];
+
+        var firstIndex = 0;
+        var secondIndex = 0;
+
+        while (firstIndex < firstList.length) {
+            var firstId = Std.parseInt(Std.string(firstList[firstIndex]));
+
+            if (secondList == null || secondIndex >= secondList.length) {
+                result.push(firstList[firstIndex]);
+                firstIndex++;
+                continue;
+            }
+
+            var secondId = Std.parseInt(Std.string(secondList[secondIndex]));
+
+            if (firstId == secondId) {
+                firstIndex++;
+                secondIndex++;
+            }
+            else if (firstId < secondId) {
+                result.push(firstList[firstIndex]);
+                firstIndex++;
+            }
+            else {
+                secondIndex++;
+            }
+        }
+
+        return result;
     }
 }
