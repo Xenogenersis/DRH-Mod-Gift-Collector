@@ -29,6 +29,8 @@ class Main extends Mod {
     // Maximum inventory amount
     private static inline var MAX_ITEM_AMOUNT:Int = 99;
 
+    private var sendingGifts:Bool = false;
+
 
 
     // ========================================
@@ -588,12 +590,12 @@ class Main extends Mod {
             if (steamAchievementsHelper != null) {
                 steamAchievementsHelper.unlockAchievement("SEND_A_GIFT");
             }
-            setRefreshFriendsListener(true);
+            sendingGifts = false;
         };
         
         var rpcErrorCallback:ASFunction = function(error:ASAny) {
                 context.log("GiftOffer error: " + Std.string(error));
-                setRefreshFriendsListener(true);
+                sendingGifts = false;
             };
 
         context.log("Sending gifts to " + toIds.length + " friends.");
@@ -614,7 +616,7 @@ class Main extends Mod {
         if (validationToken == null)
             return;
 
-        setRefreshFriendsListener(false);
+        sendingGifts = true;
         rpcFunc(accountInfo.id,offerId,networkId,requestIds,toIds,validationToken,rpcSuccessCallback,rpcErrorCallback);
     }
 
