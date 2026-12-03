@@ -483,6 +483,16 @@ class Main extends Mod {
             return;
         }
 
+        var menuNavigationController:Dynamic = Reflect.getProperty(facade, "menuNavigationController");
+
+
+        if (menuNavigationController == null)
+            return;
+
+        
+        if (menuNavigationController.getTopUILayer() == "SETTINGS_MENU")
+            return;    
+
         var accountInfo:Dynamic = Reflect.getProperty(facade, "dbAccountInfo");
 
         if (accountInfo == null) {
@@ -500,6 +510,8 @@ class Main extends Mod {
         });
 
         giftExcludeIds = cleanPendingGiftIds(giftExcludeIds);  
+
+        accountInfo.giftExcludeIds = giftExcludeIds;
         
 
         var mFriendsInfo:Dynamic = Reflect.getProperty(accountInfo, "mFriendsInfo");
@@ -536,11 +548,8 @@ class Main extends Mod {
             return Std.parseInt(Std.string(a)) - Std.parseInt(Std.string(b));
         });
 
-        // Friends who are eligible to receive a gift according to the server
-        var serverGiftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
-
-        // Friends who are eligible to receive a gift according to the lokal
-        var giftEligibleIds = getIdsMissingFromSecondList(serverGiftEligibleIds,getPendingGiftIds());
+        // Friends who are eligible to receive a gifts
+        var giftEligibleIds = getIdsMissingFromSecondList(friendIds, giftExcludeIds);
 
         if (giftEligibleIds.length == 0) {
             return;
@@ -582,12 +591,7 @@ class Main extends Mod {
             return now - entry.timestamp < oneDay;
         });
 
-        var serverProcessedGiftIds:Array<Dynamic> = [];
-
-        for (entry in pendingGiftIds) {
-            if (now - entry.timestamp > tenSeconds)
-                serverProcessedGiftIds.push(entry.id);
-        }
+        var serverProcessedGiftIds:Array<Dynamic> = getPendingGiftIds();
 
         pendingGiftIds = pendingGiftIds.filter(function(entry) {
             return now - entry.timestamp < tenSeconds;

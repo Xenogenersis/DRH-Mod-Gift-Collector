@@ -4,9 +4,9 @@ A mod for [Dungeon Rampage Haxe](https://github.com/Tutez64/Dungeon-Rampage-Haxe
 
 ## What it does
 
-**Gift Manager** automatically collects and accepts selected gifts when you enter the town, provided there is enough inventory space.
+**Gift Manager** automatically accepts selected gifts when you enter the Loading screen, provided there is enough inventory space.
 
-The mod checks for new available gifts whenever updated gift data is received from the server. Newly available gifts are automatically processed without requiring you to re-enter the town.
+The mod checks for eligible friends whenever updated friend data is received from the server. Gifts are automatically sent to eligible friends without requiring any manual interaction.
 
 The mod checks your inventory and only accepts gifts for items that are not already at their inventory limit. This helps prevent unnecessary gifts from being accepted when your inventory is full.
 
@@ -28,10 +28,10 @@ It also removes the gift notification from the town screen, keeping the interfac
 1. Install and enable **Gift Manager** in the DRH Launcher.
 2. Start the game.
 3. Enter the town.
-4. The mod automatically checks your inventory and available gifts.
-5. Newly available eligible gifts are processed and accepted automatically.
+4. The mod automatically sends gifts to eligible friends whenever the friends list is refreshed.
+5. The mod automatically accepts selected gifts when the loading screen appears, provided there is enough inventory space.
 
-No additional configuration or manual interaction is required.
+No additional manual interaction is required. Gift sending is disabled by default and can be enabled in the mod settings.
 
 ## Installation
 
