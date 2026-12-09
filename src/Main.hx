@@ -26,7 +26,7 @@ class Main extends Mod {
     private static inline var MANA_SHOT_OFFER:Int = 51398;
 
     // Maximum inventory amount
-    private static inline var MAX_ITEM_AMOUNT:Int = 99;
+    private static inline var MAX_ITEM_AMOUNT:Int = 999;
 
 
 
@@ -36,12 +36,10 @@ class Main extends Mod {
 
     private var context:Context;
 
-    private var savedGiftAlertUp:Dynamic;
-    private var savedGiftAlertOver:Dynamic;
     private var currentHomeState:HomeState;
 
-    private var savedGiftAlertUpParent:Dynamic;
-    private var savedGiftAlertOverParent:Dynamic;
+    private var savedGiftAlert:Dynamic;
+    private var savedGiftAlertParent:Dynamic;
 
     private var hideGiftAlert;
     private var acceptHealthBomb;
@@ -186,49 +184,36 @@ class Main extends Mod {
     // GIFT ALERT
     // ========================================
 
-    private function updateGiftAlert():Void {
+private function updateGiftAlert():Void {
 
-        if (currentHomeState == null)
-            return;
+    if (currentHomeState == null)
+        return;
 
-        var giftAlertUp:Dynamic = Reflect.field(currentHomeState, "mGiftAlertUp");
-        var giftAlertOver:Dynamic = Reflect.field(currentHomeState, "mGiftAlertOver");
+    var giftAlert:Dynamic = Reflect.field(currentHomeState, "mGiftAlert");
 
-        if (hideGiftAlert.value) {
+    if (giftAlert == null)
+        return;
 
-            if (giftAlertUp != null && giftAlertUp.parent != null) {
-                savedGiftAlertUp = giftAlertUp;
-                savedGiftAlertUpParent = giftAlertUp.parent;
-                savedGiftAlertUpParent.removeChild(giftAlertUp);
-            }
+    if (hideGiftAlert.value) {
 
-            if (giftAlertOver != null && giftAlertOver.parent != null) {
-                savedGiftAlertOver = giftAlertOver;
-                savedGiftAlertOverParent = giftAlertOver.parent;
-                savedGiftAlertOverParent.removeChild(giftAlertOver);
-            }
+        if (giftAlert.parent != null) {
+            savedGiftAlert = giftAlert;
+            savedGiftAlertParent = giftAlert.parent;
+            savedGiftAlertParent.removeChild(giftAlert);
+        }
 
-        } else {
+    } else {
 
-            if (savedGiftAlertUp != null && savedGiftAlertUpParent != null) {
+        if (savedGiftAlert != null && savedGiftAlertParent != null) {
 
-                if (savedGiftAlertUp.parent == null)
-                    savedGiftAlertUpParent.addChild(savedGiftAlertUp);
+            if (savedGiftAlert.parent == null)
+                savedGiftAlertParent.addChild(savedGiftAlert);
 
-                savedGiftAlertUp = null;
-                savedGiftAlertUpParent = null;
-            }
-
-            if (savedGiftAlertOver != null && savedGiftAlertOverParent != null) {
-
-                if (savedGiftAlertOver.parent == null)
-                    savedGiftAlertOverParent.addChild(savedGiftAlertOver);
-
-                savedGiftAlertOver = null;
-                savedGiftAlertOverParent = null;
-            }
+            savedGiftAlert = null;
+            savedGiftAlertParent = null;
         }
     }
+}
 
 
     // ========================================

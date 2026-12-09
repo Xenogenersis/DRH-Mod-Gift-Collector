@@ -2,10 +2,10 @@
   "id": "gift_collector",
   "name": "Gift Manager",
   "description": "Automatically accepts selected gifts when space is available and sends gifts to friends.",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "author": "XξИӦĜεй三尺Šĭ乌",
   "api": "1.5",
   "entry": "Main",
   "uses": ["extends"],
-  "drh": "19"
+  "drh": "20"
 }
